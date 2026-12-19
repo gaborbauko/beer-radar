@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1b6fa8">
+<title>Dragon Radar – Beer Edition</title>
+<style>
+  :root { --size: min(86vw, 400px, 50vh); --lcdDark:#14502c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body { margin:0; min-height:100%; font-family:"Trebuchet MS", Verdana, sans-serif; color:#fff;
+    background: radial-gradient(ellipse at 50% 0%, #35a8e8 0%, #1b6fa8 55%, #0e3f6b 100%); }
+  .wrap { min-height:100vh; display:flex; flex-direction:column; align-items:center; gap:14px; padding:14px 14px 28px; }
+
+  .title { text-align:center; line-height:1.05; margin-top:4px; }
+  .title b { display:block; font-size:26px; letter-spacing:3px; color:#ffd23f; text-shadow:0 3px 0 #b8560b, 0 0 14px #ff9b21aa; }
+  .title span { font-size:13px; letter-spacing:6px; color:#fff; opacity:.9; }
+
+  /* ---- a radar teste ---- */
+  .radar { position:relative; width:var(--size); margin-top:34px; }
+  .antenna { position:absolute; left:50%; top:-34px; width:6px; height:44px; margin-left:-3px; background:linear-gradient(90deg,#8d8a7e,#e9e6d8,#8d8a7e); border-radius:3px; }
+  .antenna::before { content:""; position:absolute; left:-6px; top:-10px; width:18px; height:18px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #ff7a5c, #c4170a); box-shadow:0 0 10px #f00a; }
+  .body { width:100%; aspect-ratio:1/1; border-radius:50%; padding:11%;
+    background: radial-gradient(circle at 32% 25%, #f6f4ea 0%, #cfccbc 45%, #8f8c7d 100%);
+    box-shadow: 0 0 0 7px #e8891c, 0 0 0 11px #8a4a07, 0 14px 30px #0009, inset 0 -8px 18px #0004; position:relative; }
+  .side { position:absolute; top:50%; width:11px; height:15%; margin-top:-7.5%; background:linear-gradient(#ff6a5a,#b10f05); border-radius:5px; box-shadow:0 2px 4px #0006; }
+  .side.l { left:-17px; } .side.r { right:-17px; }
+  .screen { width:100%; height:100%; border-radius:50%; position:relative; overflow:hidden;
+    border:5px solid #3d3b33; box-shadow: inset 0 0 28px #0008, 0 0 0 3px #f5f2e6, 0 0 0 5px #8f8c7d;
+    background:#7fcf95; }
+  .screen::after { content:""; position:absolute; inset:0; border-radius:50%;
+    background: radial-gradient(circle at 30% 22%, #fff7 0%, #fff0 38%), repeating-linear-gradient(0deg,#0000 0 3px,#0a3a1c14 3px 4px); pointer-events:none; }
+  canvas { width:100%; height:100%; display:block; }
+  .brand { position:absolute; left:0; right:0; bottom:3.2%; text-align:center; font-weight:bold; letter-spacing:3px; font-size:11px; color:#5b5849; }
+
+  /* ---- a 7 sárkánygömb ---- */
+  .balls { display:flex; gap:8px; }
+  .ball { width:34px; height:34px; border-radius:50%; position:relative;
+    background:radial-gradient(circle at 35% 30%, #5a3a1a 0%, #2a1a0a 100%); box-shadow: inset 0 -3px 6px #0008; opacity:.55; transition:all .25s; }
+  .ball .st { position:absolute; transform:translate(-50%,-50%); line-height:1; color:#5b2a12; }
+  .ball.on { opacity:1; background:radial-gradient(circle at 35% 28%, #fff3a8 0%, #ffb52e 38%, #e06a00 100%);
+    box-shadow:0 0 14px #ffa500, inset 0 -3px 6px #a33f0066; }
+  .ball.on .st { color:#c3160a; text-shadow:0 0 3px #fff8; }
+  .ball.on.flash { animation: pulse .4s infinite alternate; }
+  @keyframes pulse { from { transform:scale(1); } to { transform:scale(1.18); box-shadow:0 0 24px #fff; } }
+
+  /* ---- szöveg + gombok ---- */
+  .status { min-height:88px; text-align:center; width:100%; max-width:440px; text-shadow:0 2px 0 #0007; }
+  .msg { font-size:18px; font-weight:bold; line-height:1.25; }
+  .sub { font-size:13px; opacity:.92; margin-top:6px; }
+  .found { animation: flash .5s infinite alternate; }
+  @keyframes flash { from { color:#fff; } to { color:#ffd23f; } }
+  .err { color:#ffd9a0; font-size:14px; }
+
+  .btns { width:100%; max-width:440px; display:flex; flex-direction:column; gap:10px; }
+  button { font-family:inherit; border:0; border-radius:16px; padding:16px; font-size:18px; font-weight:bold; letter-spacing:1px; }
+  #go { background:radial-gradient(circle at 35% 30%, #ff7a5c, #c4170a); color:#fff; box-shadow:0 6px 0 #7d0d05, 0 0 22px #f006; }
+  #go:active { transform:translateY(4px); box-shadow:0 2px 0 #7d0d05; }
+  #demo { background:#0003; color:#fff; border:1px dashed #fff8; font-size:13px; padding:10px; }
+
+  #setup { display:none; width:100%; max-width:440px; background:#0b2f4f; border:1px solid #6fc3ff; border-radius:14px; padding:12px; font-size:13px; }
+  #setup button { padding:12px; font-size:14px; background:#1f8a4d; color:#fff; width:100%; margin-top:8px; }
+  #link { word-break:break-all; background:#061a2c; padding:8px; border-radius:8px; margin-top:8px; user-select:all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title"><b>DRAGON RADAR</b><span>BEER EDITION</span></div>
+
+  <div class="radar">
+    <div class="antenna"></div>
+    <div class="body">
+      <div class="side l"></div><div class="side r"></div>
+      <div class="screen">
+        <canvas id="cv"></canvas>
+        <div class="brand">CAPSULE CORP.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="balls" id="balls"></div>
+
+  <div class="status">
+    <div class="msg" id="msg">A radar készen áll.<br>Nyomd meg a piros gombot!</div>
+    <div class="sub" id="sub"></div>
+  </div>
+
+  <div class="btns">
+    <button id="go">SÖR FELKUTATÁSA</button>
+    <button id="demo">demó mód (próbához)</button>
+  </div>
+
+  <div id="setup">
+    <b>BEÁLLÍTÓ MÓD (csak neked)</b><br>
+    Állj oda, ahová a sört elrejtetted, és nyomd meg a gombot. 20 másodpercig méri a helyet és átlagol.
+    <button id="fix">CÉL RÖGZÍTÉSE ITT</button>
+    <div id="fixinfo" style="margin-top:8px"></div>
+    <div id="link"></div>
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  foundMeters: 5,     // ennyi méteren belül "MEGVAN" (a GPS kb. 3-10 m pontos)
+  maxMeters: 40       // ennél távolabb a pötty a képernyő szélén van
+};
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const TARGET = (params.has("lat") && params.has("lng"))
+  ? { lat: parseFloat(params.get("lat")), lng: parseFloat(params.get("lng")) } : null;
+
+/* ---- vászon ---- */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W, H, R, DPR = devicePixelRatio || 1;
+function resize(){ const s = cv.clientWidth * DPR; cv.width = cv.height = s; W = H = s; R = s/2; }
+addEventListener("resize", resize); resize();
+
+/* ---- 7 gömb ---- */
+const ballsEl = $("balls");
+// csillagok elhelyezése gömbönként: az 1. gömbön 1, a 2.-on 2, ... a 7.-en 7 csillag (a valódi sárkánygömbök mintázata)
+const STAR_POS = [
+  [[50,50]],
+  [[34,50],[66,50]],
+  [[50,32],[34,64],[66,64]],
+  [[36,36],[64,36],[36,64],[64,64]],
+  [[35,33],[65,33],[50,50],[35,67],[65,67]],
+  [[36,30],[64,30],[28,50],[72,50],[36,70],[64,70]],
+  [[36,28],[64,28],[27,50],[50,50],[73,50],[36,72],[64,72]]
+];
+const STAR_SIZE = [17, 14, 12, 12, 10, 10, 10];
+for (let i=0;i<7;i++){
+  const b = document.createElement("div"); b.className = "ball";
+  STAR_POS[i].forEach(([x,y]) => {
+    const s = document.createElement("span"); s.className = "st"; s.textContent = "★";
+    s.style.left = x + "%"; s.style.top = y + "%"; s.style.fontSize = STAR_SIZE[i] + "px";
+    b.appendChild(s);
+  });
+  ballsEl.appendChild(b);
+}
+function lightBalls(strength, flash){
+  const n = flash ? 7 : Math.floor(strength*7);
+  [...ballsEl.children].forEach((b,i)=>{ b.classList.toggle("on", i<n); b.classList.toggle("flash", !!flash); });
+}
+
+/* ---- állapot ---- */
+let strength = 0, targetStrength = 0;
+let active = false, found = false, gpsMode = false, demoTimer = null, geoWatch = null;
+let dotAngle = -Math.PI/2, gpsBearing = 0, heading = null;
+let lastBeep = 0, audio = null, lastMsgAt = 0, sweep = 0;
+
+const rad = x => x*Math.PI/180;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+const SEARCH_MSGS = [
+  "SÖR ÉSZLELÉSE FOLYAMATBAN…",
+  "SAIYAN ENERGIA ÉSZLELVE",
+  "FIGYELEM! TÚL MAGAS EMBER A KÖZELBEN",
+  "KALIBRÁLÁS: A TULAJDONOS MÁR MEGINT SÖRT KERES",
+  "BULMA SZERINT A SÖR EZ FELÉ VAN"
+];
+const COLD = "HŰL… FORDULJ MEG, TE SAIYAN!";
+const WARM = "MELEGEDIK! ARRA, ARRA!";
+const HOT  = "FORRÓ! MÁR ALIG VAN HÁTRA!";
+
+/* ---- hang ---- */
+function ensureAudio(){
+  if (!audio) { try { audio = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+  if (audio && audio.state === "suspended") audio.resume();
+}
+function blip(freq=1200, dur=0.07, vol=0.15){
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+}
+function fanfare(){ [0,150,300,450,700].forEach((t,i)=> setTimeout(()=>blip(600+i*220,0.2,0.2), t)); }
+
+/* ---- földrajz ---- */
+function haversine(a, b){
+  const R0 = 6371000, dLat = rad(b.lat-a.lat), dLng = rad(b.lng-a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R0*Math.asin(Math.sqrt(h));
+}
+function bearingTo(a, b){
+  const y = Math.sin(rad(b.lng-a.lng))*Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat))*Math.sin(rad(b.lat)) - Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lng-a.lng));
+  return (Math.atan2(y, x)*180/Math.PI + 360) % 360;
+}
+function compassHeading(alpha, beta, gamma){     // dőlés-kompenzált irány (W3C példa)
+  const d = Math.PI/180, a = alpha*d, b = beta*d, g = gamma*d;
+  const cA=Math.cos(a), sA=Math.sin(a), cB=Math.cos(b), sB=Math.sin(b), cG=Math.cos(g), sG=Math.sin(g);
+  const rA = -cA*sG - sA*sB*cG, rB = -sA*sG + cA*sB*cG;
+  let h = Math.atan(rA/rB);
+  if (rB < 0) h += Math.PI; else if (rA < 0) h += 2*Math.PI;
+  return h*180/Math.PI;
+}
+function startCompass(){
+  const onAbs = e => { if (e.alpha != null && e.beta != null && e.gamma != null) heading = compassHeading(e.alpha, e.beta, e.gamma); };
+  addEventListener("deviceorientationabsolute", onAbs, true);
+  addEventListener("deviceorientation", e => {
+    if (e.webkitCompassHeading != null) heading = e.webkitCompassHeading;
+    else if (e.absolute) onAbs(e);
+  }, true);
+}
+
+/* ---- közös frissítés (GPS és demó is ezt hívja) ---- */
+function update(d, bearing, note){
+  gpsBearing = bearing;
+  targetStrength = clamp01(1 - d/CONFIG.maxMeters);
+  $("sub").textContent = "kb. " + (d < 10 ? d.toFixed(1) : d.toFixed(0)) + " méter" + note;
+  if (d <= CONFIG.foundMeters && !found) setFound();
+}
+function setFound(){
+  found = true;
+  $("msg").innerHTML = "7. SÁRKÁNYGÖMB ÉSZLELVE!<br>A SÖR MEGVAN!";
+  $("msg").classList.add("found");
+  lightBalls(1, true);
+  if (navigator.vibrate) navigator.vibrate([200,100,200,100,600]);
+  fanfare();
+}
+function begin(){
+  ensureAudio();
+  stopAll();
+  active = true; found = false; strength = targetStrength = 0;
+  $("msg").classList.remove("found");
+  $("msg").textContent = SEARCH_MSGS[0];
+  $("go").textContent = "ÚJRAINDÍTÁS";
+  lightBalls(0, false);
+}
+function stopAll(){
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+  if (geoWatch != null) { navigator.geolocation.clearWatch(geoWatch); geoWatch = null; }
+}
+function fail(text){ $("msg").innerHTML = '<span class="err">' + text + '</span>'; }
+
+/* ---- valódi GPS ---- */
+function startGps(){
+  if (!navigator.geolocation) return fail("Ez a böngésző nem ad helyadatot. Használd Chrome-ot.");
+  begin(); gpsMode = true;
+  geoWatch = navigator.geolocation.watchPosition(p => {
+    const c = p.coords, me = { lat: c.latitude, lng: c.longitude };
+    update(haversine(me, TARGET), bearingTo(me, TARGET),
+      " · GPS ±" + Math.round(c.accuracy) + " m" + (heading === null ? " · (iránytű nélkül: észak felül)" : ""));
+  }, err => fail("Helymeghatározási hiba: " + err.message + " (engedélyezd a helyet, és menj szabad ég alá)"),
+  { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  startCompass();
+}
+
+/* ---- demó ---- */
+function startDemo(){
+  begin(); gpsMode = true; heading = null;
+  let t = 0;
+  demoTimer = setInterval(() => {
+    t++;
+    const d = Math.max(1.5, 50 - t*0.9 + (Math.random()*2-1));
+    update(d, 35 + Math.sin(t/7)*25, " · demó");
+  }, 500);
+}
+
+$("go").onclick = () => {
+  ensureAudio();
+  if (!TARGET) return fail("Még nincs elrejtett sör beállítva. Használd a lenti beállító módot, vagy próbáld ki a demót.");
+  startGps();
+};
+$("demo").onclick = () => { ensureAudio(); startDemo(); };
+// a QR-kóddal megnyitott (célos) oldalon nincs demó gomb; csak ?setup=1 vagy cél nélkül látszik
+if (TARGET && !params.has("setup")) $("demo").style.display = "none";
+
+/* ---- beállító mód: ?setup=1 vagy ha nincs cél ---- */
+if (params.has("setup") || !TARGET) {
+  $("setup").style.display = "block";
+  $("fix").onclick = () => {
+    if (!navigator.geolocation) return ($("fixinfo").textContent = "Nincs helyadat-támogatás.");
+    $("fix").disabled = true;
+    let sw = 0, sLat = 0, sLng = 0, n = 0, best = 999;
+    const t0 = Date.now();
+    const id = navigator.geolocation.watchPosition(p => {
+      const c = p.coords, w = 1 / Math.max(c.accuracy, 1)**2;
+      sw += w; sLat += c.latitude*w; sLng += c.longitude*w; n++; best = Math.min(best, c.accuracy);
+      const left = Math.max(0, 20 - Math.round((Date.now()-t0)/1000));
+      $("fixinfo").textContent = n + " mérés · legjobb pontosság ±" + Math.round(best) + " m · még " + left + " mp";
+    }, e => { $("fixinfo").textContent = "Hiba: " + e.message; $("fix").disabled = false; },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    setTimeout(() => {
+      navigator.geolocation.clearWatch(id);
+      $("fix").disabled = false;
+      if (!n) return ($("fixinfo").textContent = "Nem sikerült mérni. Menj szabad ég alá és próbáld újra.");
+      const lat = (sLat/sw).toFixed(6), lng = (sLng/sw).toFixed(6);
+      $("fixinfo").textContent = "Kész! " + n + " mérés, legjobb pontosság ±" + Math.round(best) + " m. Ebből csinálj QR-kódot:";
+      $("link").textContent = location.origin + location.pathname + "?lat=" + lat + "&lng=" + lng;
+    }, 20000);
+  };
+}
+
+/* ---- rajzolás ---- */
+function draw(now){
+  strength += (targetStrength - strength) * 0.06;
+  ctx.clearRect(0,0,W,H);
+  const cx = W/2, cy = H/2, rr = R - 4*DPR;
+
+  // LCD alap
+  const bg = ctx.createRadialGradient(cx, cy*0.8, rr*0.1, cx, cy, rr);
+  bg.addColorStop(0, "#b6f0c0"); bg.addColorStop(1, "#6fc58a");
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx,cy,rr,0,7); ctx.fill();
+
+  // rács
+  ctx.strokeStyle = "rgba(20,80,44,.55)"; ctx.lineWidth = 1.6*DPR;
+  for (let i=1;i<=4;i++){ ctx.beginPath(); ctx.arc(cx,cy,rr*i/4,0,7); ctx.stroke(); }
+  ctx.lineWidth = 1*DPR; ctx.strokeStyle = "rgba(20,80,44,.35)";
+  for (let a=0;a<8;a++){ const t=a*Math.PI/4; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(t)*rr, cy+Math.sin(t)*rr); ctx.stroke(); }
+  // apró osztások a vízszintes/függőleges tengelyen
+  ctx.strokeStyle = "rgba(20,80,44,.6)"; ctx.lineWidth = 1.2*DPR;
+  for (let i=1;i<20;i++){ const p = rr*i/20, s = (i%5===0?6:3)*DPR;
+    ctx.beginPath(); ctx.moveTo(cx+p,cy-s); ctx.lineTo(cx+p,cy+s); ctx.moveTo(cx-p,cy-s); ctx.lineTo(cx-p,cy+s);
+    ctx.moveTo(cx-s,cy+p); ctx.lineTo(cx+s,cy+p); ctx.moveTo(cx-s,cy-p); ctx.lineTo(cx+s,cy-p); ctx.stroke(); }
+
+  // söprés (gyorsabb, ha közelebb)
+  sweep += 0.025 + strength*0.07;
+  const g = ctx.createConicGradient(sweep, cx, cy);
+  g.addColorStop(0, "rgba(255,255,255,.55)"); g.addColorStop(0.14, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx,cy,rr,0,7); ctx.fill();
+
+  // előre-jelző háromszög (valódi iránytűvel: fent = amerre a telefon néz)
+  if (gpsMode) {
+    ctx.fillStyle = "#14502c"; ctx.beginPath();
+    ctx.moveTo(cx, cy - rr + 6*DPR); ctx.lineTo(cx - 9*DPR, cy - rr + 24*DPR); ctx.lineTo(cx + 9*DPR, cy - rr + 24*DPR);
+    ctx.closePath(); ctx.fill();
+  }
+  // saját pozíció
+  ctx.fillStyle = "#14502c"; ctx.beginPath(); ctx.arc(cx,cy,5*DPR,0,7); ctx.fill();
+  ctx.strokeStyle = "#14502c"; ctx.lineWidth = 2*DPR; ctx.beginPath(); ctx.arc(cx,cy,10*DPR,0,7); ctx.stroke();
+
+  // a sör: narancs sárkánygömb-pötty
+  if (active && strength > 0.02) {
+    const want = rad(gpsBearing - (heading ?? 0)) - Math.PI/2;
+    const diff = Math.atan2(Math.sin(want - dotAngle), Math.cos(want - dotAngle));
+    dotAngle += diff * 0.15;
+    const r = (1 - strength) * rr * 0.9 + 10*DPR;
+    const x = cx + Math.cos(dotAngle)*r, y = cy + Math.sin(dotAngle)*r;
+    const pulse = 1 + 0.25*Math.sin(now/130);
+    const ping = ((now/700) % 1);
+    ctx.strokeStyle = "rgba(255,140,0," + (1-ping)*0.7 + ")"; ctx.lineWidth = 2*DPR;
+    ctx.beginPath(); ctx.arc(x,y,(8 + ping*22)*DPR,0,7); ctx.stroke();
+    ctx.shadowColor = "#ff9b21"; ctx.shadowBlur = 14*DPR;
+    ctx.fillStyle = found ? "#fff176" : "#ff8a00";
+    ctx.beginPath(); ctx.arc(x,y,(7 + strength*6)*pulse*DPR,0,7); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#7a3300"; ctx.lineWidth = 2*DPR; ctx.stroke();
+  }
+
+  // státusz, gömbök, pittyegés
+  if (active && !found) {
+    lightBalls(strength, false);
+    const interval = 1100 - strength*1000;
+    if (now - lastBeep > interval && strength > 0.02) {
+      lastBeep = now; blip(700 + strength*900);
+      if (navigator.vibrate && strength > 0.5) navigator.vibrate(30);
+    }
+    if (now - lastMsgAt > 3500) {
+      lastMsgAt = now;
+      if (strength < 0.25) $("msg").textContent = Math.random()<.5 ? COLD : SEARCH_MSGS[Math.floor(Math.random()*SEARCH_MSGS.length)];
+      else if (strength < 0.65) $("msg").textContent = WARM;
+      else $("msg").textContent = HOT;
+    }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
